@@ -27,7 +27,7 @@ window.I18N.de.honeypot = {
     name_placeholder: "z.B. DMZ-Decoy-01", file: "Datei",
     deploy_title: "Pod deployen", token_once: "Das Token wird nur EINMAL angezeigt — jetzt kopieren.",
     deploy_cmd: "Auf dem Linux-Honeypot-Host ausführen",
-    edit_title: "Pod bearbeiten", delete: "Pod löschen", confirm_delete: "Pod „{name}\" löschen? Alle zugehörigen Events werden mit entfernt.",
+    edit_title: "Pod bearbeiten", delete: "Pod löschen", confirm_delete: "Pod „{name}\" löschen? Alle zugehörigen Events werden mit entfernt, und ein noch laufender Agent kann sich nicht mehr melden.",
     save_failed: "Speichern fehlgeschlagen", login: "Login",
 
     // acknowledge honeypot alerts

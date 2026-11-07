@@ -27,7 +27,7 @@ window.I18N.en.honeypot = {
     name_placeholder: "e.g. DMZ-Decoy-01", file: "File",
     deploy_title: "Deploy pod", token_once: "The token is shown only ONCE — copy it now.",
     deploy_cmd: "Run on the Linux honeypot host",
-    edit_title: "Edit pod", delete: "Delete pod", confirm_delete: "Delete pod \"{name}\"? All its events are removed too.",
+    edit_title: "Edit pod", delete: "Delete pod", confirm_delete: "Delete pod \"{name}\"? All its events are removed too, and an agent still running can no longer report.",
     save_failed: "Save failed", login: "Login",
 
     // acknowledge honeypot alerts

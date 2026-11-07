@@ -360,6 +360,7 @@ function renderPods() {
                 <button class="btn btn-sm btn-outline-secondary py-0" style="font-size:.72rem" onclick="openEditPod('${escapeAttr(p.id)}')"><i class="bi bi-gear"></i> ${t('honeypot.edit')}</button>
                 <button class="btn btn-sm ${p.enabled ? 'btn-outline-warning' : 'btn-outline-success'} py-0" style="font-size:.72rem" onclick="togglePod('${escapeAttr(p.id)}', ${p.enabled ? 'false' : 'true'})">${p.enabled ? t('honeypot.pause') : t('honeypot.resume')}</button>
                 <button class="btn btn-sm btn-outline-primary py-0" style="font-size:.72rem" title="${escapeAttr(t('honeypot.redeploy_title'))}" onclick="redeployPod('${escapeAttr(p.id)}')"><i class="bi bi-arrow-repeat"></i> ${t('honeypot.redeploy')}</button>
+                <button class="btn btn-sm btn-outline-danger py-0" style="font-size:.72rem" title="${escapeAttr(t('honeypot.delete'))}" onclick="deletePod('${escapeAttr(p.id)}')"><i class="bi bi-trash"></i></button>
             </td>
         </tr>`;
     }).join('');
@@ -654,11 +655,13 @@ async function _patchPod(id, body) {
     } catch (err) { alert(t('honeypot.save_failed') + ': ' + err.message); }
 }
 
-async function deletePod() {
-    const p = _hpPods.find(x => x.id === _editPodId);
+// From a table row (id given) or from the edit dialog (the pod being edited).
+async function deletePod(id) {
+    id = id || _editPodId;
+    const p = _hpPods.find(x => x.id === id);
     if (!confirm(t('honeypot.confirm_delete', { name: p ? p.name : '' }))) return;
     try {
-        const r = await fetch(`/api/honeypot/pods/${encodeURIComponent(_editPodId)}`, { method: 'DELETE' });
+        const r = await fetch(`/api/honeypot/pods/${encodeURIComponent(id)}`, { method: 'DELETE' });
         if (!r.ok) throw new Error(`HTTP ${r.status}`);
         closeEditPod();
         refreshHoneypot();
