@@ -125,30 +125,31 @@ def _basic_auth(header: str | None) -> tuple[str | None, str | None]:
 def client_ip(request) -> str | None:
     """The attacker's address, as far as it can be trusted.
 
-    Read from the RIGHT of X-Forwarded-For, not the left. Every proxy in the
-    chain appends what it saw, so the leftmost entry is whatever the client
-    sent — which on this endpoint is an attacker who would very much like us to
-    write someone else's address into the block list. ``_block()`` acts on this
-    value, so a spoofable one turns the decoy into a way to have Warroom block
-    arbitrary third parties (a DNS resolver, an update server, the operator's
-    own uplink).
+    ``_block()`` acts on this value, so a spoofable one turns the decoy into a
+    way to have Warroom block arbitrary third parties (a DNS resolver, an update
+    server, the operator's own uplink) — from an endpoint that needs no login.
 
-    Walking right-to-left and taking the first public address gives the real
-    client whether the decoy is exposed directly (our nginx appended it) or via
-    another proxy (which appended it before ours appended the proxy). Private
-    entries are our own hops. Nothing public in the chain means nobody
-    forwarded a real client, and the socket address is what remains truthful.
+    The anchor is X-Real-IP, which our nginx always overwrites with the address
+    it accepted the connection from. X-Forwarded-For counts only when its last
+    hop is that same address, i.e. when our nginx appended to it; a location
+    that passes the header on untouched would otherwise hand us whatever the
+    client wrote. From there the chain is walked right to left while the hop is
+    a private one (our own proxies), and the first public hop is the client.
+    Reading from the right matters because every proxy appends what it saw, so
+    the leftmost entries are whatever the client sent.
     """
-    xff = request.headers.get("x-forwarded-for")
-    if xff:
-        for hop in reversed(xff.split(",")):
-            hop = hop.strip()
-            if hop and _is_public(hop):
-                return hop[:45]
     real = (request.headers.get("x-real-ip") or "").strip()
-    if real:
-        return real[:45]
-    return getattr(getattr(request, "client", None), "host", None)
+    if not real:
+        # Not through our nginx (the backend port is not published): nobody
+        # vouched for a forwarded header, so only the socket is truthful.
+        return getattr(getattr(request, "client", None), "host", None)
+    xff = request.headers.get("x-forwarded-for") or ""
+    hops = [h.strip() for h in xff.split(",") if h.strip()]
+    chain = hops if hops and hops[-1] == real else [real]
+    for hop in reversed(chain):
+        if _is_public(hop):
+            return hop[:45]
+    return real[:45]
 
 
 async def capture(request, username: str | None, password: str | None,

@@ -34,6 +34,27 @@ def test_a_forged_leading_forwarded_entry_does_not_win():
     assert hl.client_ip(r) == "185.195.232.168"
 
 
+def test_a_forwarded_header_our_nginx_did_not_append_to_is_ignored():
+    # A location that passes X-Forwarded-For through untouched hands us exactly
+    # what the client wrote; its last hop then is not the peer nginx saw.
+    r = _Req({"x-forwarded-for": "8.8.8.8", "x-real-ip": "192.168.1.20"},
+             client_host="172.18.0.5")
+    assert hl.client_ip(r) == "192.168.1.20"
+
+
+def test_a_public_peer_is_the_client_whatever_it_forwards():
+    # A client connecting directly can prepend anything; nginx appends the
+    # address it really came from, and that public address ends the walk.
+    r = _Req({"x-forwarded-for": "8.8.8.8, 185.195.232.168",
+              "x-real-ip": "185.195.232.168"}, client_host="172.18.0.5")
+    assert hl.client_ip(r) == "185.195.232.168"
+
+
+def test_without_our_nginx_the_forwarded_header_is_not_trusted():
+    r = _Req({"x-forwarded-for": "8.8.8.8"}, client_host="172.18.0.5")
+    assert hl.client_ip(r) == "172.18.0.5"
+
+
 def test_real_ip_is_used_when_nothing_was_forwarded():
     assert hl.client_ip(_Req({"x-real-ip": "185.195.232.168"})) == "185.195.232.168"
 

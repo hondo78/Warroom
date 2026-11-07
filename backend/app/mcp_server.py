@@ -326,7 +326,7 @@ async def tor_run(command: str) -> dict:
     """Run a single recon/OSINT command on the Tor-only Kali box (egress is
     anonymized through Tor). This is NOT a shell: exactly one program from the
     allow-list (nmap, whois, dig, host, nslookup, curl, wget, whatweb, nikto,
-    sslscan, wafw00f, dnsrecon, ncat) with no shell metacharacters, and EVERY
+    sslscan, wafw00f, dnsrecon) with no shell metacharacters, and EVERY
     host/IP/URL argument must be inside the operator's target allow-list —
     scanning anything outside it is refused. Dangerous patterns (reverse shells,
     flood rates, intrusive/brute/exploit scripts) are blocked.

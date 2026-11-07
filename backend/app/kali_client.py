@@ -30,12 +30,18 @@ logger = logging.getLogger(__name__)
 
 # Keep these in lock-step with kali/box/kali_api.py — the box is authoritative,
 # this is the fast-reject + audit mirror.
+# No ncat: its -c/--sh-exec hands a quoted string to /bin/sh, so one
+# allow-listed host:port was enough to run any program with any target —
+# the target check only ever saw the outer host. curl and nmap -sV cover
+# banner grabs without carrying a second command inside an argument.
 ALLOWED_BINARIES = {
     "nmap", "whois", "dig", "host", "nslookup", "curl", "wget",
-    "whatweb", "nikto", "sslscan", "wafw00f", "dnsrecon", "ncat",
+    "whatweb", "nikto", "sslscan", "wafw00f", "dnsrecon",
 }
 _DANGEROUS = [
-    r"-e\b", r"--exec", r"--sh-exec", r"--lua-exec",
+    # "--exe" and not "--exec": wget (getopt_long) accepts any unambiguous
+    # prefix, so "--exe" runs --execute while matching "--exec" nowhere.
+    r"-e\b", r"--exe", r"--sh-exec", r"--lua-exec",
     # [= ] and not \s* alone: nmap accepts --min-rate=90000, and a pattern that
     # only allowed a space let the "=" spelling of the very same flag through.
     r"--min-rate[= ]\s*\d{4,}", r"--max-rate[= ]\s*\d{5,}", r"-T5\b",
@@ -47,11 +53,17 @@ _DANGEROUS = [
     # "vuln" unescaped: as "vuln\*" it demanded a literal asterisk, so plain
     # "--script vuln" — the intrusive category this line exists to stop — walked
     # straight through while the other four blocked correctly.
-    r"--script[=\s]+\S*(dos|brute|exploit|malware|vuln)",
+    r"(?:^|\s)--?script[=\s]+\S*(dos|brute|exploit|malware|vuln)",
     # "--script all" runs every category, the intrusive ones included, so the
     # line above would be decoration without this one. \s+ rather than a single
     # separator throughout: "--script  vuln" is the same command to nmap.
-    r"--script[=\s]+(\S*,)*all\b",
+    r"(?:^|\s)--?script[=\s]+(\S*,)*all\b",
+    # nmap runs a script by NAME only. A path ("/tmp/x.nse", "./x") or a data
+    # directory of our own choosing is any Lua file, and NSE Lua has
+    # os.execute: curl -o /tmp/x.nse followed by --script /tmp/x.nse was
+    # arbitrary code on the box. --resume reads its targets from a file.
+    # "--?": nmap also takes every long option with a single dash.
+    r"(?:^|\s)--?script[=\s]+\S*[/.~]", r"(?:^|\s)--?datad", r"(?:^|\s)--?resume\b",
     r"\bhydra\b|\bmedusa\b|\bpatator\b|\bhping3\b|\bslowloris\b",
     r"\bmkfs\b|\bdd\b|/dev/|\brm\b|\bchmod\b|\bchown\b",
     r"-o[NGXAS]?\s*/(etc|root|home|var|opt|usr|bin)/",

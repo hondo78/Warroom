@@ -29,6 +29,7 @@ import os
 import re
 import shlex
 import subprocess
+import tempfile
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -42,14 +43,20 @@ PORT = int(os.environ.get("KALI_API_PORT") or "8081")
 MAX_OUTPUT = 200_000          # cap stdout/stderr returned
 MAX_TIMEOUT = 3600
 
+# No ncat: its -c/--sh-exec hands a quoted string to /bin/sh, so one
+# allow-listed host:port was enough to run any program with any target —
+# the target check only ever saw the outer host. curl and nmap -sV cover
+# banner grabs without carrying a second command inside an argument.
 ALLOWED_BINARIES = {
     "nmap", "whois", "dig", "host", "nslookup", "curl", "wget",
-    "whatweb", "nikto", "sslscan", "wafw00f", "dnsrecon", "ncat",
+    "whatweb", "nikto", "sslscan", "wafw00f", "dnsrecon",
 }
 
 # Substrings/patterns that are refused regardless of target. Case-insensitive.
 _DANGEROUS = [
-    r"-e\b", r"--exec", r"--sh-exec", r"--lua-exec",          # ncat reverse shells
+    # "--exe" and not "--exec": wget (getopt_long) accepts any unambiguous
+    # prefix, so "--exe" runs --execute while matching "--exec" nowhere.
+    r"-e\b", r"--exe", r"--sh-exec", r"--lua-exec",
     # [= ] and not \s* alone: nmap accepts --min-rate=90000, and a pattern that
     # only allowed a space let the "=" spelling of the same flag straight past.
     r"--min-rate[= ]\s*\d{4,}", r"--max-rate[= ]\s*\d{5,}",    # nmap flood rates
@@ -61,11 +68,17 @@ _DANGEROUS = [
     r"--(?:excludefile|input-file|config)\b",
     # "vuln" unescaped: "vuln\*" demanded a literal asterisk, so plain
     # "--script vuln" slipped past the very category this blocks.
-    r"--script[=\s]+\S*(dos|brute|exploit|malware|vuln)",     # intrusive NSE
+    r"(?:^|\s)--?script[=\s]+\S*(dos|brute|exploit|malware|vuln)",     # intrusive NSE
     # "--script all" runs every category, intrusive ones included, so the line
     # above would be decoration without this one. \s+ rather than a single
     # separator throughout: "--script  vuln" is the same command to nmap.
-    r"--script[=\s]+(\S*,)*all\b",                            # the lot
+    r"(?:^|\s)--?script[=\s]+(\S*,)*all\b",                            # the lot
+    # nmap runs a script by NAME only. A path ("/tmp/x.nse", "./x") or a data
+    # directory of our own choosing is any Lua file, and NSE Lua has
+    # os.execute: curl -o /tmp/x.nse followed by --script /tmp/x.nse was
+    # arbitrary code on the box. --resume reads its targets from a file.
+    # "--?": nmap also takes every long option with a single dash.
+    r"(?:^|\s)--?script[=\s]+\S*[/.~]", r"(?:^|\s)--?datad", r"(?:^|\s)--?resume\b",
     r"\bhydra\b|\bmedusa\b|\bpatator\b|\bhping3\b|\bslowloris\b",
     r"\bmkfs\b|\bdd\b|/dev/|\brm\b|\bchmod\b|\bchown\b",       # local damage
     r"-o[NGXAS]?\s*/(etc|root|home|var|opt|usr|bin)/",         # writes outside tmp
@@ -336,7 +349,15 @@ class Handler(BaseHTTPRequestHandler):
         if argv is None:
             return self._send(200, {"blocked": True, "reason": reason})
         try:
-            proc = subprocess.run(argv, capture_output=True, text=True, timeout=timeout)
+            # A fresh HOME and working directory per run, and none of this
+            # process's environment: a file one command writes (curl
+            # --output-dir ~ -o .curlrc, a .wgetrc) is never read as config by
+            # the next one, and no child ever sees KALI_API_TOKEN.
+            with tempfile.TemporaryDirectory(prefix="run-") as home:
+                env = {"PATH": "/usr/local/bin:/usr/bin:/bin", "HOME": home,
+                       "LANG": "C.UTF-8"}
+                proc = subprocess.run(argv, capture_output=True, text=True,
+                                      timeout=timeout, cwd=home, env=env)
             return self._send(200, {
                 "blocked": False,
                 "exit_code": proc.returncode,

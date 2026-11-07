@@ -173,6 +173,34 @@ def test_the_equals_spelling_of_a_flood_rate_is_blocked_too():
     assert _guard("nmap -Pn -p 80 --min-rate 90000 example.com")[0] is None
 
 
+def test_a_second_command_inside_an_argument_is_refused():
+    # ncat -c runs its argument through /bin/sh; the target check only ever
+    # saw the outer, allow-listed host, so the inner command ran unchecked.
+    for cmd in ('ncat -c "nmap -sT -Pn -p 22 victim.org" example.com 443',
+                'ncat -c id example.com 443',
+                'ncat --sh-exec id example.com 443'):
+        assert _guard(cmd)[0] is None, cmd
+
+
+def test_nmap_runs_scripts_by_name_only():
+    # A path is any Lua file the box can read — one curl -o away — and NSE Lua
+    # has os.execute.
+    for cmd in ("nmap -sT -Pn -p 80 --script /tmp/x.nse example.com",
+                "nmap -sT -Pn -p 80 --script=./x example.com",
+                "nmap -sT -Pn -p 80 -script /tmp/x.nse example.com",
+                "nmap -sT -Pn -p 80 --datadir /tmp --script http-title example.com",
+                "nmap -sT -Pn -p 80 --resume /tmp/scan.nmap example.com",
+                "nmap -sT -Pn -p 80 -script vuln example.com"):
+        assert _guard(cmd)[0] is None, cmd
+    assert _guard("nmap -sT -Pn -p 80 --script http-title example.com")[0] is not None
+
+
+def test_option_prefixes_are_the_options_they_abbreviate():
+    # getopt_long takes any unambiguous prefix: --exe is wget's --execute.
+    assert _guard("wget --exe robots=off https://example.com/")[0] is None
+    assert _guard("wget --execute=robots=off https://example.com/")[0] is None
+
+
 # --- approving a command is a one-time claim ---------------------------------
 
 def test_the_approval_carries_its_precondition_in_the_update():

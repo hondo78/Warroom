@@ -169,6 +169,14 @@ server {
         proxy_send_timeout 300s;
     }
 
+    # The decoy endpoints need no login and block the sender, so they are only
+    # reached through the cover paths below and on the decoy server, which set
+    # X-Forwarded-For themselves. Through /api/ the client's own header would
+    # arrive untouched — a way to get any address blocked.
+    location ^~ /api/honeypot/decoy {
+        return 404;
+    }
+
     location /api/ {
         proxy_pass http://$warroom_backend:8000$request_uri;
         proxy_set_header Host $host;
