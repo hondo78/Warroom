@@ -29,6 +29,7 @@ Thumbs.db
 
 # Docker volumes / runtime data
 postgres_data/
+volumes/
 *.log
 
 # graphify generated knowledge graph (local artifact)

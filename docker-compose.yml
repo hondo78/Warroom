@@ -41,7 +41,7 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-changeme}
       POSTGRES_DB: ${POSTGRES_DB:-warroom}
     volumes:
-      - postgres_data:/var/lib/postgresql/data
+      - ./volumes/postgres:/var/lib/postgresql/data
       - ./db/init.sql:/docker-entrypoint-initdb.d/init.sql
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-warroom}"]
@@ -141,7 +141,7 @@ services:
       RI_REDIS_PORT0: "6379"
       RI_REDIS_ALIAS0: "Warroom Cache"
     volumes:
-      - redisinsight_data:/data
+      - ./volumes/redisinsight:/data
     depends_on:
       redis:
         condition: service_healthy
@@ -161,7 +161,7 @@ services:
       # Skip the post-login intro/upgrade nag screens.
       PGADMIN_CONFIG_UPGRADE_CHECK_ENABLED: "False"
     volumes:
-      - pgadmin_data:/var/lib/pgadmin
+      - ./volumes/pgadmin:/var/lib/pgadmin
       # Pre-loads the Warroom DB connection (host/port/db/user). The DB password
       # is entered once on first connect — pgAdmin can save it per-session.
       - ./pgadmin/servers.json:/pgadmin4/servers.json:ro
@@ -193,7 +193,7 @@ services:
       POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:-changeme}"
       POSTGRES_DB: "${POSTGRES_DB:-warroom}"
     volumes:
-      - grafana_data:/var/lib/grafana
+      - ./volumes/grafana:/var/lib/grafana
       - ./grafana/provisioning:/etc/grafana/provisioning:ro
       - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
     depends_on:
@@ -230,9 +230,3 @@ services:
     depends_on:
       tor:
         condition: service_started
-
-volumes:
-  postgres_data:
-  grafana_data:
-  redisinsight_data:
-  pgadmin_data:
